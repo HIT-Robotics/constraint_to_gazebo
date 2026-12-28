@@ -421,7 +421,7 @@ def createDetachableJointElements(constraint:etree.Element, model_name:str, viol
     """
     # choose the type of constraint and create elements
     match constraint.get('type'):
-        case 'fixed':
+        case 'fixed' | 'link':
             return createFixedConstraint(constraint, model_name)
         case 'spherical' | 'spherical_joint':
             return createSphericalConstraint(constraint, model_name, violation)
