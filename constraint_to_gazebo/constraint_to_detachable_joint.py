@@ -1,7 +1,4 @@
 from lxml import etree
-from robot_model import *
-import numpy as np
-from scipy.spatial.transform import Rotation as R
 
 def createDeattachableJoint(constraint:etree.Element, model_name:str)->etree.Element:
     """
@@ -235,13 +232,12 @@ def createSphericalJoint(name:str, parent:str, child:str, xyz:str, rpy:str)->tup
     return dummy_1, dummy_2, joint1, joint2, joint3
 
 
-def createFixedConstraint(constraint:etree.Element, model_name:str, violation:dict=None)->tuple:
+def createFixedConstraint(constraint:etree.Element, model_name:str)->tuple:
     """
-    Create a fixed constraint with the given constraint, model_name and violation
+    Create a fixed constraint with the given constraint and model_name
     Args:
         constraint: The constraint element
         model_name: The name of the model
-        violation: The violation dictionary
     Returns:
         A tuple of dummy links and joints
     """
@@ -266,13 +262,12 @@ def createFixedConstraint(constraint:etree.Element, model_name:str, violation:di
     return parent_joint, parent_link, child_joint, child_link, detachable_joint
 
 
-def createSphericalConstraint(constraint:etree.Element, model_name:str, violation:dict)->tuple:
+def createSphericalConstraint(constraint:etree.Element, model_name:str)->tuple:
     """
-    Create a spherical constraint with the given constraint, model_name and violation
+    Create a spherical constraint with the given constraint and model_name
     Args:
         constraint: The constraint element
         model_name: The name of the model
-        violation: The violation dictionary
     Returns:
         A tuple of dummy links and joints
     """
@@ -280,22 +275,6 @@ def createSphericalConstraint(constraint:etree.Element, model_name:str, violatio
     parent_link: etree.Element = createLink(f'{constraint.get("name")}_parent')
     child_link = createLink(f'{constraint.get("name")}_child')
 
-    # create violation rotation and translation
-    if violation is None:
-        violation_rotation = R.from_matrix(np.eye(3))
-        violation_translation = np.zeros(3)
-    else:
-        violation_rotation = violation[0]
-        violation_translation = violation[1]
-    # clac rotation and translation from violation
-    child_rotation = np.array([float(x) for x in constraint.find('child_origin').get('rpy').split()])
-    child_rotation = R.from_euler('xyz', child_rotation)
-    child_rotation = (child_rotation * violation_rotation.inv()).inv() 
-    child_translation = np.array([float(x) for x in constraint.find('child_origin').get('xyz').split()])
-    child_translation = violation_translation + child_translation
-    child_rotation = ' '.join(map(str, child_rotation.as_euler('xyz')))
-    child_translation = ' '.join(map(str, child_translation))
-    
     # create parent joint
     parent_joint = createSphericalJoint(f'{constraint.get("name")}_parent_joint',
                                     constraint.find('parent').get('link'),
@@ -306,8 +285,8 @@ def createSphericalConstraint(constraint:etree.Element, model_name:str, violatio
     child_joint = createFixedJoint(f'{constraint.get("name")}_child_joint',
                                         constraint.find('child').get('link'),
                                         child_link.get('name'),
-                                        child_translation,
-                                        child_rotation)
+                                        constraint.find('child_origin').get('xyz'),
+                                        constraint.find('child_origin').get('rpy'))
     # create detachable joint
     detachable_joint = createDeattachableJoint(constraint, model_name)
     # create preserve fixed joints
@@ -316,13 +295,12 @@ def createSphericalConstraint(constraint:etree.Element, model_name:str, violatio
     return *parent_joint, parent_link, child_joint, child_link, detachable_joint, *preserve_parent
 
 
-def createRevoluteConstraint(constraint:etree.Element, model_name:str, violation:tuple=None)->tuple:
+def createRevoluteConstraint(constraint:etree.Element, model_name:str)->tuple:
     """
-    Create a revolute constraint with the given constraint, model_name and violation
+    Create a revolute constraint with the given constraint and model_name
     Args:
         constraint: The constraint element
         model_name: The name of the model
-        violation: The violation dictionary
     Returns:
         A tuple of dummy links and joints
     """
@@ -347,13 +325,12 @@ def createRevoluteConstraint(constraint:etree.Element, model_name:str, violation
     return parent_joint, parent_link, child_joint, child_link, detachable_joint
 
 
-def createPrismaticConstraint(constraint:etree.Element, model_name:str, violation:tuple=None)->tuple:
+def createPrismaticConstraint(constraint:etree.Element, model_name:str)->tuple:
     """
-    Create a prismatic constraint with the given constraint, model_name and violation
+    Create a prismatic constraint with the given constraint and model_name
     Args:
         constraint: The constraint element
         model_name: The name of the model
-        violation: The violation dictionary
     Returns:
         A tuple of dummy links and joints
     """
@@ -377,13 +354,12 @@ def createPrismaticConstraint(constraint:etree.Element, model_name:str, violatio
     return parent_joint, parent_link, child_joint, child_link, detachable_joint
 
 
-def createUniversalConstraint(constraint:etree.Element, model_name:str, violation:tuple=None)->tuple:
+def createUniversalConstraint(constraint:etree.Element, model_name:str)->tuple:
     """
-    Create a universal constraint with the given constraint, model_name and violation
+    Create a universal constraint with the given constraint and model_name
     Args:
         constraint: The constraint element
         model_name: The name of the model
-        violation: The violation dictionary
     Returns:
         A tuple of dummy links and joints
     """
@@ -409,13 +385,12 @@ def createUniversalConstraint(constraint:etree.Element, model_name:str, violatio
     return parent_joint, parent_link, child_joint, child_link, detachable_joint
 
 
-def createDetachableJointElements(constraint:etree.Element, model_name:str, violation:tuple=None)->tuple:
+def createDetachableJointElements(constraint:etree.Element, model_name:str)->tuple:
     """
-    Create detachable joint elements with the given constraint, model_name and violation
+    Create detachable joint elements with the given constraint and model_name
     Args:
         constraint: The constraint element
         model_name: The name of the model
-        violation: The violation dictionary
     Returns:
         A tuple of dummy links and joints
     """
@@ -424,29 +399,27 @@ def createDetachableJointElements(constraint:etree.Element, model_name:str, viol
         case 'fixed' | 'link':
             return createFixedConstraint(constraint, model_name)
         case 'spherical' | 'spherical_joint':
-            return createSphericalConstraint(constraint, model_name, violation)
+            return createSphericalConstraint(constraint, model_name)
         case 'universal' | 'universal_joint':
-            return createUniversalConstraint(constraint, model_name, violation)
+            return createUniversalConstraint(constraint, model_name)
         case 'revolute' | 'revolute_joint':
-            return createRevoluteConstraint(constraint, model_name, violation)
+            return createRevoluteConstraint(constraint, model_name)
         case 'prismatic' | 'prismatic_joint':
-            return createPrismaticConstraint(constraint, model_name, violation)
+            return createPrismaticConstraint(constraint, model_name)
     return tuple()
     
-def addDetachableJoints(tree:etree.ElementTree, violations:dict={})->etree.ElementTree:
+def addDetachableJoints(tree:etree.ElementTree)->etree.ElementTree:
     """
     Add detachable joints to the urdf tree
     Args:
         tree: The urdf tree
-        violations: The violation dictionary
     Returns:
         The urdf tree with detachable joints added
     """
     root = tree.getroot()
-   # Add detachable joints for each constraint
+    # Add detachable joints for each constraint
     for constraint in root.findall('constraint'):
-        violation = violations[constraint.get('name')] if constraint.get('name') in violations else None
-        for element in createDetachableJointElements(constraint, root.get('name'), violation):
+        for element in createDetachableJointElements(constraint, root.get('name')):
             root.append(element)
     return tree
     

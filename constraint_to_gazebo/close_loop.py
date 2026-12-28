@@ -13,7 +13,6 @@ def close_loop(tree:etree.ElementTree, robot:RobotModel)->etree.ElementTree:
         robot: The robot model
     Returns:
         The urdf tree with the loop closed
-        violations: A dictionary of constraint violations
     """
     #import robot_model
     # parse tree
@@ -85,42 +84,4 @@ def close_loop(tree:etree.ElementTree, robot:RobotModel)->etree.ElementTree:
             if joint.find('limit') is not None:
                 joint.find('limit').set('lower', str(float(joint.find('limit').get('lower'))-valid_value))
                 joint.find('limit').set('upper', str(float(joint.find('limit').get('upper'))-valid_value))
-    return tree , getConstraintTransforms(robot, zero_state, tree)
-
-
-def getConstraintTransforms(robot:RobotModel, state:np.ndarray, tree:etree.ElementTree)->dict[str, list[R, np.ndarray]]:
-    """
-    Get the constraint transforms from the robot model.
-    Args:
-        robot: The robot model
-        state: The robot state
-        tree: The urdf tree
-    Returns:
-        A dictionary of constraint transforms
-    """
-    # update the robot state
-    robot.updateData(state) 
-    # preset violations dictionary
-    violations = {}
-    root = tree.getroot()
-    # loop through all constraints
-    for constraint in root.findall('constraint'):
-        # get data from the constraint for later calculations
-        name = constraint.get('name')
-        parent = f'{name}_parent_frame'
-        child = f'{name}_child_frame'
-    
-        # get poses of the parent and child frames
-        parent_pose = robot.getFrameTransform(parent)
-        child_pose = robot.getFrameTransform(child)
-        # get the rotation matrices and translation vectors
-        parent_rotation = R.from_matrix(np.array(parent_pose[0:3, 0:3]))
-        child_rotation = R.from_matrix(np.array(child_pose[0:3, 0:3]))
-        parent_translation = np.array(parent_pose[0:3, 3])
-        child_translation = np.array(child_pose[0:3, 3])
-        # calculate violations
-        rotation_violation = parent_rotation.inv() * child_rotation
-        translation_violation = parent_translation - child_translation
-        # add to dictionary
-        violations[name] = [rotation_violation, translation_violation]
-    return violations
+    return tree
