@@ -2,6 +2,7 @@ from robot_model import *
 from lxml import etree
 import numpy as np
 from scipy.spatial.transform import Rotation as R
+from .helper import getOrigin, getAxis
 
 
 # ToDo: add helper functions to make the whole function more readable
@@ -30,58 +31,37 @@ def close_loop(tree:etree.ElementTree, robot:RobotModel)->etree.ElementTree:
         # change nothing for fixed joints
         if joint.get('type') == 'fixed':
             continue
+        # read origin and create one if none is found
+        origin = joint.find('origin')
+        if origin is None:
+            origin = etree.Element('origin', {'xyz': '0 0 0', 'rpy': '0 0 0'})
+            joint.append(origin)
+        xyz, rpy = getOrigin(joint, 'origin')
+        origin_xyz = np.array(xyz.split(), dtype=float) if xyz is not None else np.zeros(3)
+        origin_rpy = np.array(rpy.split(), dtype=float) if rpy is not None else np.zeros(3)
+        # read axis
+        axis = np.array(getAxis(joint, 'axis').split(), dtype=float)
         # revolute joints
-        if joint.get('type') == 'revolute':
-            # check for origin and set default if not exists
-            if joint.find('origin') is None:
-                origin = etree.Element('origin', {'xyz': '0 0 0', 'rpy': '0 0 0'})
-                joint.append(origin)
-            # get xyz and rpy from origin
-            xyz = joint.find('origin').get('xyz')
-            rpy = joint.find('origin').get('rpy')
-            # check xyz and rpy values and set default if not exists
-            if xyz is not None:
-                origin_xyz = np.array(xyz.split(), dtype=float)
-            if rpy is not None:
-                origin_rpy = np.array(rpy.split(), dtype=float)
-            # get axis from the joint
-            axis = np.array(joint.find('axis').get('xyz').split(), dtype=float)
+        if joint.get('type') == 'revolute' or joint.get('type') == 'continuous':
             # calculate zero state for the joint and set it in the tree
             rotation_joint = R.from_rotvec(valid_value * axis)
             rotation_origin = R.from_euler('xyz', origin_rpy)
             valid_rotation = rotation_origin * rotation_joint
             valid_rpy = ' '.join(map(str, valid_rotation.as_euler('xyz')))
-            joint.find('origin').set('rpy', valid_rpy)
-            # check for limits and update them
-            if joint.find('limit') is not None:
-                joint.find('limit').set('lower', str(float(joint.find('limit').get('lower'))-valid_value))
-                joint.find('limit').set('upper', str(float(joint.find('limit').get('upper'))-valid_value))
+            origin.set('rpy', valid_rpy)
         # prismatic joints
         if joint.get('type') == 'prismatic':
-            # get origin or create if none exists
-            origin = joint.find('origin')
-            if joint.find('origin') is None:
-                origin = etree.Element('origin', {'xyz': '0 0 0', 'rpy': '0 0 0'})
-                joint.append(origin)
-            # get xyz and rpy from origin
-            xyz = joint.find('origin').get('xyz')
-            rpy = joint.find('origin').get('rpy')
-            # check xyz and rpy values and set default if not exists
-            if xyz is not None:
-                origin_xyz = np.array(xyz.split(), dtype=float)
-            if rpy is not None:
-                origin_rpy = np.array(rpy.split(), dtype=float)
-            # get axis from the joint
-            axis = np.array(joint.find('axis').get('xyz').split(), dtype=float)
             # calculate zero state for the joint and set it in the tree
             R_origin = R.from_euler('xyz', origin_rpy)
             translation_joint = R_origin.apply(valid_value*axis)
-            translation_origin = np.array(origin_xyz)
-            valid_translation = translation_origin + translation_joint
+            valid_translation = origin_xyz + translation_joint
             valid_xyz = ' '.join(map(str, valid_translation))
-            joint.find('origin').set('xyz', valid_xyz)
-            # update joint limits
-            if joint.find('limit') is not None:
-                joint.find('limit').set('lower', str(float(joint.find('limit').get('lower'))-valid_value))
-                joint.find('limit').set('upper', str(float(joint.find('limit').get('upper'))-valid_value))
+            origin.set('xyz', valid_xyz)
+        # update joint limits
+        limit = joint.find('limit')
+        if limit is not None:
+            if limit.get('lower'):
+                limit.set('lower', str(float(limit.get('lower')) - valid_value)) 
+            if limit.get('upper'):
+                limit.set('upper', str(float(limit.get('upper')) - valid_value)) 
     return tree

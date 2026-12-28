@@ -1,4 +1,5 @@
 from lxml import etree
+from .helper import getOrigin, getAxis
 
 def createDeattachableJoint(constraint:etree.Element, model_name:str)->etree.Element:
     """
@@ -245,17 +246,19 @@ def createFixedConstraint(constraint:etree.Element, model_name:str)->tuple:
     parent_link = createLink(f'{constraint.get("name")}_parent')
     child_link = createLink(f'{constraint.get("name")}_child')
 
+    p_xyz, p_rpy = getOrigin(constraint, 'parent_origin')
+    c_xyz, c_rpy = getOrigin(constraint, 'child_origin')
     # create fixed joints
     parent_joint = createFixedJoint(f'{constraint.get("name")}_parent_joint',
                                     constraint.find('parent').get('link'),
                                     parent_link.get('name'),
-                                    constraint.find('parent_origin').get('xyz'),
-                                    constraint.find('parent_origin').get('rpy'))
+                                    p_xyz,
+                                    p_rpy)
     child_joint = createFixedJoint(f'{constraint.get("name")}_child_joint',
                                     constraint.find('child').get('link'),
                                     child_link.get('name'),
-                                    constraint.find('child_origin').get('xyz'),
-                                    constraint.find('child_origin').get('rpy'))
+                                    c_xyz,
+                                    c_rpy)
     # create deattachable joint
     detachable_joint = createDeattachableJoint(constraint, model_name)
     # create preserve fixed joints
@@ -277,18 +280,20 @@ def createSphericalConstraint(constraint:etree.Element, model_name:str)->tuple:
     parent_link: etree.Element = createLink(f'{constraint.get("name")}_parent')
     child_link = createLink(f'{constraint.get("name")}_child')
 
+    p_xyz, p_rpy = getOrigin(constraint, 'parent_origin')
+    c_xyz, c_rpy = getOrigin(constraint, 'child_origin')
     # create parent joint
     parent_joint = createSphericalJoint(f'{constraint.get("name")}_parent_joint',
                                     constraint.find('parent').get('link'),
                                     parent_link.get('name'),
-                                    constraint.find('parent_origin').get('xyz'),
-                                    constraint.find('parent_origin').get('rpy'))
+                                    p_xyz,
+                                    p_rpy)
     # create child joint
     child_joint = createFixedJoint(f'{constraint.get("name")}_child_joint',
                                         constraint.find('child').get('link'),
                                         child_link.get('name'),
-                                        constraint.find('child_origin').get('xyz'),
-                                        constraint.find('child_origin').get('rpy'))
+                                        c_xyz,
+                                        c_rpy)
     # create detachable joint
     detachable_joint = createDeattachableJoint(constraint, model_name)
     # create preserve fixed joints
@@ -309,19 +314,22 @@ def createRevoluteConstraint(constraint:etree.Element, model_name:str)->tuple:
     # create parent and child links
     parent_link = createLink(f'{constraint.get("name")}_parent')
     child_link = createLink(f'{constraint.get("name")}_child')
+
+    p_xyz, p_rpy = getOrigin(constraint, 'parent_origin')
+    c_xyz, c_rpy = getOrigin(constraint, 'child_origin')
     # create parent joint
     parent_joint = createContinuousJoint(f'{constraint.get("name")}_parent_joint',
                                     constraint.find('parent').get('link'),
                                     parent_link.get('name'),
-                                    constraint.find('parent_origin').get('xyz'),
-                                    constraint.find('parent_origin').get('rpy'),
-                                    constraint.find('parent_axis').get('xyz'))
+                                    p_xyz,
+                                    p_rpy,
+                                    getAxis(constraint, 'parent_axis'))
     # create child joint
     child_joint = createFixedJoint(f'{constraint.get("name")}_child_joint',
                                     constraint.find('child').get('link'),
                                     child_link.get('name'),
-                                    constraint.find('child_origin').get('xyz'),
-                                    constraint.find('child_origin').get('rpy'))
+                                    c_xyz,
+                                    c_rpy)
     # create detachable joint
     detachable_joint = createDeattachableJoint(constraint, model_name)
     # create preserve fixed joints
@@ -341,18 +349,21 @@ def createPrismaticConstraint(constraint:etree.Element, model_name:str)->tuple:
     # create parent and child links
     parent_link = createLink(f'{constraint.get("name")}_parent')
     child_link = createLink(f'{constraint.get("name")}_child')
-    #create parent and child joints
+
+    p_xyz, p_rpy = getOrigin(constraint, 'parent_origin')
+    c_xyz, c_rpy = getOrigin(constraint, 'child_origin')
+    # create parent and child joints
     parent_joint = createPrismaticJoint(f'{constraint.get("name")}_parent_joint',
                                     constraint.find('parent').get('link'),
                                     parent_link.get('name'),
-                                    constraint.find('parent_origin').get('xyz'),
-                                    constraint.find('parent_origin').get('rpy'),
-                                    constraint.find('parent_axis').get('xyz'))
+                                    p_xyz,
+                                    p_rpy,
+                                    getAxis(constraint, 'parent_axis'))
     child_joint = createFixedJoint(f'{constraint.get("name")}_child_joint',
                                     constraint.find('child').get('link'),
                                     child_link.get('name'),
-                                    constraint.find('child_origin').get('xyz'),
-                                    constraint.find('child_origin').get('rpy'))
+                                    c_xyz,
+                                    c_rpy)
     # create detachable joint
     detachable_joint = createDeattachableJoint(constraint, model_name)
     # create preserve fixed joints
@@ -372,19 +383,22 @@ def createUniversalConstraint(constraint:etree.Element, model_name:str)->tuple:
     # create parent and child links
     parent_link: etree.Element = createLink(f'{constraint.get("name")}_parent')
     child_link = createLink(f'{constraint.get("name")}_child')
-    #create parent and child joints
+
+    p_xyz, p_rpy = getOrigin(constraint, 'parent_origin')
+    c_xyz, c_rpy = getOrigin(constraint, 'child_origin')
+    # create parent and child joints
     parent_joint = createContinuousJoint(f'{constraint.get("name")}_parent_joint',
                                     constraint.find('parent').get('link'),
                                     parent_link.get('name'),
-                                    constraint.find('parent_origin').get('xyz'),
-                                    constraint.find('parent_origin').get('rpy'),
-                                    constraint.find('parent_axis').get('xyz'))
+                                    p_xyz,
+                                    p_rpy,
+                                    getAxis(constraint, 'parent_axis'))
     child_joint = createContinuousJoint(f'{constraint.get("name")}_child_joint',
                                         constraint.find('child').get('link'),
                                         child_link.get('name'),
-                                        constraint.find('child_origin').get('xyz'),
-                                        constraint.find('child_origin').get('rpy'),
-                                        constraint.find('child_axis').get('xyz'))
+                                        c_xyz,
+                                        c_rpy,
+                                        getAxis(constraint, 'child_axis'))
     # create detachable joint
     detachable_joint = createDeattachableJoint(constraint, model_name)
     # return parent joint, parent link, child joint, child link and detachable joint
