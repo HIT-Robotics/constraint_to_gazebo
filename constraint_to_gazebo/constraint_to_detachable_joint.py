@@ -258,8 +258,10 @@ def createFixedConstraint(constraint:etree.Element, model_name:str)->tuple:
                                     constraint.find('child_origin').get('rpy'))
     # create deattachable joint
     detachable_joint = createDeattachableJoint(constraint, model_name)
-    # return parent joint, parent link, child joint, child link and detachable joint
-    return parent_joint, parent_link, child_joint, child_link, detachable_joint
+    # create preserve fixed joints
+    preserve_joints = createPreserveFixedJoints((parent_joint.get('name'), child_joint.get('name')))
+    # return parent joint, parent link, child joint, child link, detachable joint and preserve tags
+    return parent_joint, parent_link, child_joint, child_link, detachable_joint, *preserve_joints
 
 
 def createSphericalConstraint(constraint:etree.Element, model_name:str)->tuple:
@@ -322,7 +324,9 @@ def createRevoluteConstraint(constraint:etree.Element, model_name:str)->tuple:
                                     constraint.find('child_origin').get('rpy'))
     # create detachable joint
     detachable_joint = createDeattachableJoint(constraint, model_name)
-    return parent_joint, parent_link, child_joint, child_link, detachable_joint
+    # create preserve fixed joints
+    preserve_joints = createPreserveFixedJoints((child_joint.get('name'),))
+    return parent_joint, parent_link, child_joint, child_link, detachable_joint, *preserve_joints
 
 
 def createPrismaticConstraint(constraint:etree.Element, model_name:str)->tuple:
@@ -351,7 +355,9 @@ def createPrismaticConstraint(constraint:etree.Element, model_name:str)->tuple:
                                     constraint.find('child_origin').get('rpy'))
     # create detachable joint
     detachable_joint = createDeattachableJoint(constraint, model_name)
-    return parent_joint, parent_link, child_joint, child_link, detachable_joint
+    # create preserve fixed joints
+    preserve_joints = createPreserveFixedJoints((child_joint.get('name'),))
+    return parent_joint, parent_link, child_joint, child_link, detachable_joint, *preserve_joints
 
 
 def createUniversalConstraint(constraint:etree.Element, model_name:str)->tuple:
