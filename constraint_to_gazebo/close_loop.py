@@ -124,13 +124,3 @@ def getConstraintTransforms(robot:RobotModel, state:np.ndarray, tree:etree.Eleme
         # add to dictionary
         violations[name] = [rotation_violation, translation_violation]
     return violations
-    
-
-
-if __name__ == "__main__":
-    """
-    Example usage of close_loop function
-    """
-    tree = etree.parse("/home/robot/test_ws/install/descriptions/share/descriptions/urdf/A_00036-02.ardf")
-    robot_model = RobotModel("/home/robot/test_ws/install/descriptions/share/descriptions/urdf/A_00036-02.ardf")
-    tree, violations = close_loop(tree, robot_model)

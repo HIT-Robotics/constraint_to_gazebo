@@ -449,14 +449,4 @@ def addDetachableJoints(tree:etree.ElementTree, violations:dict={})->etree.Eleme
         for element in createDetachableJointElements(constraint, root.get('name'), violation):
             root.append(element)
     return tree
-
-if __name__ =="__main__":
-    # import here to prevent circular import error
-    from close_loop import close_loop
-    path = "/home/robot/ws/src/constraint_to_detachable_joint/example.urdf"
-    tree = etree.parse(path)
-    robot = RobotModel(path)
-    close_loop_tree, violations = close_loop(tree,robot)
-    close_loop_tree = addDetachableJoints(close_loop_tree, violations)
-    #print(etree.tostring(close_loop_tree,pretty_print=True))
     
