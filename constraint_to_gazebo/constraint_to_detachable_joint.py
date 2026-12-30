@@ -1,7 +1,8 @@
+import logging
 from lxml import etree
 from .helper import getOrigin, getAxis
 
-def createDeattachableJoint(constraint:etree.Element, model_name:str)->etree.Element:
+def createDetachableJoint(constraint:etree.Element, model_name:str)->etree.Element:
     """
     Create a detachable joint for a constraint.
     Args:
@@ -13,9 +14,9 @@ def createDeattachableJoint(constraint:etree.Element, model_name:str)->etree.Ele
     # add gazebo element
     gazebo = etree.Element("gazebo")
     # create detachable joint plugin element and set values
-    deattachable_joint = etree.Element("plugin")
-    deattachable_joint.set('name', 'gz::sim::systems::DetachableJoint')
-    deattachable_joint.set('filename', 'libgz-sim-detachable-joint-system.so')
+    detachable_joint = etree.Element("plugin")
+    detachable_joint.set('name', 'gz::sim::systems::DetachableJoint')
+    detachable_joint.set('filename', 'libgz-sim-detachable-joint-system.so')
     # add parent link, child link and child model elements and set values
     parent_element = etree.Element("parent_link")
     parent_element.text = f'{constraint.get("name")}_parent'
@@ -24,11 +25,11 @@ def createDeattachableJoint(constraint:etree.Element, model_name:str)->etree.Ele
     child_model_element = etree.Element("child_model")
     child_model_element.text = model_name
     # append parent link, child link and child model elements to detachable joint
-    deattachable_joint.append(parent_element)
-    deattachable_joint.append(child_element)
-    deattachable_joint.append(child_model_element)
+    detachable_joint.append(parent_element)
+    detachable_joint.append(child_element)
+    detachable_joint.append(child_model_element)
     # append detachable joint to gazebo
-    gazebo.append(deattachable_joint)
+    gazebo.append(detachable_joint)
     return gazebo
 
 
@@ -259,8 +260,8 @@ def createFixedConstraint(constraint:etree.Element, model_name:str)->tuple:
                                     child_link.get('name'),
                                     c_xyz,
                                     c_rpy)
-    # create deattachable joint
-    detachable_joint = createDeattachableJoint(constraint, model_name)
+    # create detachable joint
+    detachable_joint = createDetachableJoint(constraint, model_name)
     # create preserve fixed joints
     preserve_joints = createPreserveFixedJoints((parent_joint.get('name'), child_joint.get('name')))
     # return parent joint, parent link, child joint, child link, detachable joint and preserve tags
@@ -295,7 +296,7 @@ def createSphericalConstraint(constraint:etree.Element, model_name:str)->tuple:
                                         c_xyz,
                                         c_rpy)
     # create detachable joint
-    detachable_joint = createDeattachableJoint(constraint, model_name)
+    detachable_joint = createDetachableJoint(constraint, model_name)
     # create preserve fixed joints
     preserve_parent = createPreserveFixedJoints((child_joint.get('name'),))
     # return parent joint, parent link, child joint, child link and detachable joint
@@ -331,7 +332,7 @@ def createRevoluteConstraint(constraint:etree.Element, model_name:str)->tuple:
                                     c_xyz,
                                     c_rpy)
     # create detachable joint
-    detachable_joint = createDeattachableJoint(constraint, model_name)
+    detachable_joint = createDetachableJoint(constraint, model_name)
     # create preserve fixed joints
     preserve_joints = createPreserveFixedJoints((child_joint.get('name'),))
     return parent_joint, parent_link, child_joint, child_link, detachable_joint, *preserve_joints
@@ -365,7 +366,7 @@ def createPrismaticConstraint(constraint:etree.Element, model_name:str)->tuple:
                                     c_xyz,
                                     c_rpy)
     # create detachable joint
-    detachable_joint = createDeattachableJoint(constraint, model_name)
+    detachable_joint = createDetachableJoint(constraint, model_name)
     # create preserve fixed joints
     preserve_joints = createPreserveFixedJoints((child_joint.get('name'),))
     return parent_joint, parent_link, child_joint, child_link, detachable_joint, *preserve_joints
@@ -400,7 +401,7 @@ def createUniversalConstraint(constraint:etree.Element, model_name:str)->tuple:
                                         c_rpy,
                                         getAxis(constraint, 'child_axis'))
     # create detachable joint
-    detachable_joint = createDeattachableJoint(constraint, model_name)
+    detachable_joint = createDetachableJoint(constraint, model_name)
     # return parent joint, parent link, child joint, child link and detachable joint
     return parent_joint, parent_link, child_joint, child_link, detachable_joint
 
@@ -415,7 +416,8 @@ def createDetachableJointElements(constraint:etree.Element, model_name:str)->tup
         A tuple of dummy links and joints
     """
     # choose the type of constraint and create elements
-    match constraint.get('type'):
+    constraint_type = constraint.get('type')
+    match constraint_type:
         case 'fixed' | 'link':
             return createFixedConstraint(constraint, model_name)
         case 'spherical' | 'spherical_joint':
@@ -426,6 +428,12 @@ def createDetachableJointElements(constraint:etree.Element, model_name:str)->tup
             return createRevoluteConstraint(constraint, model_name)
         case 'prismatic' | 'prismatic_joint':
             return createPrismaticConstraint(constraint, model_name)
+        case _:
+            logging.warning(
+                "Unsupported constraint type '%s' for constraint '%s'; no detachable joint elements created.",
+                constraint_type,
+                constraint.get('name'),
+            )
     return tuple()
     
 def addDetachableJoints(tree:etree.ElementTree)->etree.ElementTree:
@@ -437,9 +445,24 @@ def addDetachableJoints(tree:etree.ElementTree)->etree.ElementTree:
         The urdf tree with detachable joints added
     """
     root = tree.getroot()
+    constraints = root.findall('constraint')
+    added_any = False
     # Add detachable joints for each constraint
-    for constraint in root.findall('constraint'):
-        for element in createDetachableJointElements(constraint, root.get('name')):
+    for constraint in constraints:
+        elements = createDetachableJointElements(constraint, root.get('name'))
+        if not elements:
+            logging.warning(
+                "No detachable joint elements were generated for constraint '%s'.",
+                constraint.get('name'),
+            )
+            continue
+        for element in elements:
             root.append(element)
+        added_any = True
+    if not added_any:
+        logging.warning(
+            "No detachable joint elements were added to the Gazebo URDF tree for robot '%s'.",
+            root.get('name'),
+        )
     return tree
     
