@@ -1,4 +1,5 @@
-from robot_model import *
+import logging
+from robot_model import RobotModel, calcValidMotionState
 from lxml import etree
 import numpy as np
 from scipy.spatial.transform import Rotation as R
@@ -28,6 +29,12 @@ def close_loop(tree:etree.ElementTree, robot:RobotModel)->etree.ElementTree:
     for joint_name, valid_value in zip(robot.joint_names, zero_state):
         # get joint by name
         joint = root.find(f".//joint[@name='{joint_name}']")
+        if joint is None:
+            logging.warning(
+                "Joint '%s' not found in URDF tree; skipping.",
+                joint_name,
+            )
+            continue
         # change nothing for fixed joints
         if joint.get('type') == 'fixed':
             continue
@@ -60,8 +67,8 @@ def close_loop(tree:etree.ElementTree, robot:RobotModel)->etree.ElementTree:
         # update joint limits
         limit = joint.find('limit')
         if limit is not None:
-            if limit.get('lower'):
+            if limit.get('lower') is not None:
                 limit.set('lower', str(float(limit.get('lower')) - valid_value)) 
-            if limit.get('upper'):
+            if limit.get('upper') is not None:
                 limit.set('upper', str(float(limit.get('upper')) - valid_value)) 
     return tree
